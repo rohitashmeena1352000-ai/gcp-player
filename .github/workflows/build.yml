@@ -1,0 +1,52 @@
+name: installers
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Add libmpv and ffmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R shinchiro/mpv-winbuild-cmake -p "mpv-dev-x86_64-2*.7z" -O mpv.7z
+          7z e mpv.7z libmpv-2.dll -otarget/release
+          choco install ffmpeg innosetup -y
+          copy C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin\ffmpeg.exe target\release\
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\gcpplayer.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GCPPlayer-Windows
+          path: installer/Output/GCPPlayer-Setup.exe
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Make the .app and .dmg
+        run: |
+          APP="dmg/GCP Player.app/Contents"
+          mkdir -p "$APP/MacOS" "$APP/Resources"
+          cp target/release/gcpplayer "$APP/MacOS/"
+          sips -s format icns assets/icon.png --out "$APP/Resources/icon.icns"
+          cat > "$APP/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>CFBundleName</key><string>GCP Player</string>
+          <key>CFBundleExecutable</key><string>gcpplayer</string>
+          <key>CFBundleIdentifier</key><string>local.gcpplayer</string>
+          <key>CFBundleIconFile</key><string>icon</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          codesign --force --deep -s - "dmg/GCP Player.app"
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "GCP Player" -srcfolder dmg -ov -format UDZO GCPPlayer.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GCPPlayer-macOS
+          path: GCPPlayer.dmg

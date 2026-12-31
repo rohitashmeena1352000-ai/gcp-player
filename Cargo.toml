@@ -1,0 +1,18 @@
+[package]
+name = "gcpplayer"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+chrono = "0.4"
+eframe = "0.33"
+egui-phosphor = "0.11"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+libloading = "0.8"
+rfd = "0.15"
+trash = "5"
+[profile.release]
+lto = true
+strip = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
